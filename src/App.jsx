@@ -5,7 +5,7 @@ import ReservationDrawer from "./components/ReservationDrawer.jsx";
 import AdminPanel from "./components/AdminPanel.jsx";
 import AuthView from "./components/AuthView.jsx";
 import { apiGet, authApi } from "./api";
-import { COURT_TIMEZONE, venmoPayUrl } from "./config";
+import { COURT_TIMEZONE, PRICE_PER_PLAYER, venmoPayUrl } from "./config";
 import logo from "./assets/AthPicklersLogo.png";
 import spaceshiplogo from "./assets/SpaceshipTripLogo.png";
 import SettingsView from "./components/SettingsView";
@@ -293,6 +293,11 @@ export default function App() {
           </div>
         </div>
         {/* --- END OF HEADER SECTION --- */}
+
+        <div className="mb-4 rounded-xl bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100 p-3 text-sm">
+          <span className="font-semibold">${PRICE_PER_PLAYER} per player, guests too.</span>{' '}
+          Please pay by game time. Can't make it after the RSVP cutoff? Please still cover your spot if we can't fill it.
+        </div>
 
         {unpaidSessions.length > 0 && (
           <div className="mb-4 rounded-xl bg-blue-50 dark:bg-slate-800 p-4">

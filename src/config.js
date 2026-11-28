@@ -4,6 +4,7 @@
 // Google Apps Script "web app" URL that writes to your Google Sheet.
 export const APP_SCRIPT_URL =
     'https://script.google.com/macros/s/AKfycby89fHlt9v45mVqYrC1Lw2cOAGlcfBnAhU0aKv1ckIlQi4_YBpRPC8pQOwp2Tzwbi0D/exec';
+export const PRICE_PER_PLAYER = 10;
 
 // Venmo handle (e.g., '@John-Doe').
 export const VENMO_HANDLE = '@Jay-Torres-367';
