@@ -11,6 +11,7 @@ import spaceshiplogo from "./assets/SpaceshipTripLogo.png";
 import SettingsView from "./components/SettingsView";
 import { popPostLoginRedirect } from "./utils/postLoginRedirect";
 import ReviewReports from "./components/ReviewReports.jsx";
+import FinancesView from "./components/FinancesView.jsx";
 
 const THEME_KEY = "pickle_theme"; // 'light' | 'dark'
 
@@ -42,6 +43,7 @@ export default function App() {
   const [selected, setSelected] = useState(null);
   const [editingReservation, setEditingReservation] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showFinances, setShowFinances] = useState(false);
 
   // Theme
   const [theme, setTheme] = useState(getInitialTheme);
@@ -139,6 +141,7 @@ export default function App() {
     } catch (e) {}
     localStorage.removeItem("pickle_session_id");
     setShowSettings(false); // ✅ ADD THIS
+    setShowFinances(false);
     setUser(null);
   };
 
@@ -189,6 +192,10 @@ export default function App() {
     );
   }
 
+  if (showFinances && user.role?.toLowerCase() === "admin") {
+    return <FinancesView onDone={() => setShowFinances(false)} />;
+  }
+
   // ✅ PUT THIS RIGHT HERE
   if (showSettings) {
     return <SettingsView theme={theme} onDone={() => setShowSettings(false)} />;
@@ -225,7 +232,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 mt-4">
+          <div className="flex flex-wrap justify-center items-center gap-4 mt-4">
             <div
               className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest
                     ${
@@ -276,6 +283,11 @@ export default function App() {
             >
               Reports
             </button>
+
+            {user.role?.toLowerCase() === "admin" && <button
+              type="button" onClick={() => setShowFinances(true)}
+              className="rounded-xl px-3 py-2 text-xs font-extrabold bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-100 transition"
+            >Finances</button>}
 
             <button
               type="button"

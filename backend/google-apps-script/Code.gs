@@ -6,6 +6,9 @@ var RESERVATIONS_SHEET_NAME = "Reservations";
 var FEES_SHEET_NAME = "Fees";
 var APPROVALS_SHEET_NAME = "Approvals";
 
+var FINANCE_SHEET_ID = "1d56Wqm1-ZWBEtewTHf7YqpDQXy5M10Uqvtl5Q_2m-I";
+var FINANCE_MIN_ROLE = "admin";
+
 var DEFAULT_HOURS = 2;
 
 // New auth-related sheets
@@ -25,6 +28,16 @@ var PIN_SALT_PROPERTY_KEY = "PIN_SALT_V1";
 
 function doGet(e) {
   var action = getAction_(e, null);
+
+  if (action === "finances") {
+    var financeCtx;
+    try { financeCtx = requireAuth_(e, null); }
+    catch (err) { return json_({ ok: false, error: "forbidden" }); }
+    if (roleRank_(financeCtx.role) < roleRank_(FINANCE_MIN_ROLE)) {
+      return json_({ ok: false, error: "forbidden" });
+    }
+    return json_(finances_());
+  }
 
   // Existing GET actions
   if (action === "listreservations") {
@@ -90,6 +103,28 @@ function doGet(e) {
   }
 
   return json_({ ok: false, error: "unknown_action" }, 400);
+}
+
+function finances_() {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get("finances_v1");
+  if (cached) return JSON.parse(cached);
+  var book = SpreadsheetApp.openById(FINANCE_SHEET_ID);
+  var summary = book.getSheetByName("Summary").getRange("A1:C38").getDisplayValues();
+  var sheet = book.getSheets().filter(function (tab) {
+    return /^(Dec 2025|All months)/i.test(tab.getName());
+  })[0];
+  if (!sheet) throw new Error("finance_months_sheet_missing");
+  var range = sheet.getRange(3, 1, 14, 8);
+  var display = range.getDisplayValues();
+  var months = range.getValues().map(function (row, i) {
+    return row.map(function (value, j) {
+      return typeof value === "number" ? value : display[i][j];
+    });
+  });
+  var result = { ok: true, summary: summary, months: months };
+  cache.put("finances_v1", JSON.stringify(result), 600);
+  return result;
 }
 
 function doPost(e) {
