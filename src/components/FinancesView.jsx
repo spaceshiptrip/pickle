@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { apiGet } from "../api";
 
+const OPEN_SECTIONS = new Set(["Summary", "What it costs", "What changes in December"]);
 const headings = new Set(["Summary", "What it costs", "Month by month", "What changes in December", "Monthly report from December"]);
 const columns = ["Month", "Price per game", "Court rentals", "Membership dues", "Costs (courts + dues)", "Collected (Venmo)", "Over / short", "Notes"];
 const money = (value) => typeof value === "number" ? value.toLocaleString("en-US", { style: "currency", currency: "USD" }) : value;
@@ -48,6 +49,23 @@ export default function FinancesView({ onDone }) {
     }).catch(() => { if (active) setError("Unable to load finances."); });
     return () => { active = false; };
   }, []);
+  const sections = [];
+  const intro = [];
+  for (const row of data?.summary || []) {
+    const headingIndex = row.findIndex((cell) => headings.has(String(cell ?? "").trim()));
+    if (headingIndex !== -1) {
+      const title = String(row[headingIndex]).trim();
+      const section = { title, rows: [] };
+      sections.push(section);
+      const remaining = row.map((cell, i) => i === headingIndex ? "" : cell);
+      if (remaining.some((cell) => String(cell ?? "").trim())) section.rows.push(remaining);
+    } else {
+      (sections.length ? sections[sections.length - 1].rows : intro).push(row);
+    }
+  }
+  if (data && !sections.some((section) => section.title === "Month by month")) {
+    sections.push({ title: "Month by month", rows: [] });
+  }
   const months = (data?.months || []).filter((row) => row[0]);
   const max = Math.max(1, ...months.flatMap((row) => [Number(row[4]) || 0, Number(row[5]) || 0]));
   return <main className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-4">
@@ -56,18 +74,27 @@ export default function FinancesView({ onDone }) {
       {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
       {!data && !error && <p>Loading finances…</p>}
       {data && <>
-        <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4 space-y-2">
-          <Summary rows={data.summary} />
-        </section>
-        <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4">
-          <h2 className="font-bold text-lg mb-2">Costs and collections</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">Grey: costs · Blue: collected</p>
-          <div className="space-y-4">{months.map((row, i) => {
-            const costs = Math.max(0, Number(row[4]) || 0), collected = Math.max(0, Number(row[5]) || 0), difference = Number(row[6]);
-            return <div key={i}><div className="font-semibold text-sm">{row[0]}</div><svg className="w-full h-10" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label={`${row[0]}: costs ${money(row[4])}, collected ${money(row[5])}`}><rect x="0" y="2" width={costs / max * 300} height="15" fill="#94a3b8"/><rect x="0" y="22" width={collected / max * 300} height="15" fill="#3b82f6"/></svg><p className={`text-sm ${difference < 0 ? "text-red-700 dark:text-red-400" : difference > 0 ? "text-green-700 dark:text-green-400" : ""}`}>Over / short: {money(row[6])}</p></div>;
-          })}</div>
-        </section>
-        <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4"><h2 className="font-bold text-lg mb-3">Month by month</h2><div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr>{columns.map((column) => <th key={column} className="p-2 whitespace-nowrap border-b border-slate-200 dark:border-slate-700">{column}</th>)}</tr></thead><tbody>{months.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="p-2 border-b border-slate-100 dark:border-slate-700">{j > 0 && j < 7 ? money(cell) : cell}</td>)}</tr>)}</tbody></table></div></section>
+        {intro.length > 0 && <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4 space-y-2"><Summary rows={intro} /></section>}
+        {sections.map(({ title, rows }, index) => <details key={`${title}-${index}`} defaultOpen={OPEN_SECTIONS.has(title)} className="group rounded-xl bg-white dark:bg-slate-800 shadow">
+          <summary className="flex min-h-[44px] w-full cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-bold text-lg [&::-webkit-details-marker]:hidden">
+            <span>{title}</span><svg className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+          </summary>
+          <div className="px-4 pb-4 space-y-4">
+            {rows.length > 0 && <div className="space-y-2"><Summary rows={rows} /></div>}
+            {title === "Month by month" && <>
+              <div>
+                <h3 className="font-bold text-lg mb-2">Costs and collections</h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">Grey: costs · Blue: collected</p>
+                <div className="space-y-4">{months.map((row, i) => {
+                  const costs = Math.max(0, Number(row[4]) || 0), collected = Math.max(0, Number(row[5]) || 0), difference = Number(row[6]);
+                  return <div key={i}><div className="font-semibold text-sm">{row[0]}</div><svg className="w-full h-10" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label={`${row[0]}: costs ${money(row[4])}, collected ${money(row[5])}`}><rect x="0" y="2" width={costs / max * 300} height="15" fill="#94a3b8"/><rect x="0" y="22" width={collected / max * 300} height="15" fill="#3b82f6"/></svg><p className={`text-sm ${difference < 0 ? "text-red-700 dark:text-red-400" : difference > 0 ? "text-green-700 dark:text-green-400" : ""}`}>Over / short: {money(row[6])}</p></div>;
+                })}</div>
+              </div>
+              <div className="space-y-3 sm:hidden">{months.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3"><h3 className="font-bold">{row[0]}</h3><dl className="mt-2 space-y-1 text-sm">{columns.slice(1).map((column, j) => <div key={column} className="flex justify-between gap-3"><dt>{column}</dt><dd className="text-right break-words min-w-0">{j < 6 ? money(row[j + 1]) : row[j + 1]}</dd></div>)}</dl></div>)}</div>
+              <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr>{columns.map((column) => <th key={column} className="p-2 whitespace-nowrap border-b border-slate-200 dark:border-slate-700">{column}</th>)}</tr></thead><tbody>{months.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="p-2 border-b border-slate-100 dark:border-slate-700">{j > 0 && j < 7 ? money(cell) : cell}</td>)}</tr>)}</tbody></table></div>
+            </>}
+          </div>
+        </details>)}
       </>}
     </div>
   </main>;
