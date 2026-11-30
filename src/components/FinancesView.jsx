@@ -5,6 +5,37 @@ const headings = new Set(["Summary", "What it costs", "Month by month", "What ch
 const columns = ["Month", "Price per game", "Court rentals", "Membership dues", "Costs (courts + dues)", "Collected (Venmo)", "Over / short", "Notes"];
 const money = (value) => typeof value === "number" ? value.toLocaleString("en-US", { style: "currency", currency: "USD" }) : value;
 
+const summaryText = (value) => String(value ?? "").replace("The table and charts are on the 'Dec 2025 - Nov 2026' tab.", "The table and chart are below.");
+
+function Summary({ rows }) {
+  const blocks = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i].map(summaryText);
+    const [a = "", b = ""] = row;
+    if (a.trim() === "Item" || a.trim() === "Situation") {
+      const tableRows = [];
+      while (i + 1 < rows.length && summaryText(rows[i + 1][1]).trim()) {
+        tableRows.push(rows[++i].map(summaryText));
+      }
+      blocks.push(<div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-200 dark:divide-slate-700">{tableRows.map(([label, value, note], j) => <div key={j} className="p-3 text-sm"><div className={value.length > 14 ? "space-y-1" : "flex items-start justify-between gap-3"}><span className="font-medium min-w-0">{label}</span><span className={value.length > 14 ? "block font-semibold break-words" : "font-semibold whitespace-nowrap"}>{value}</span></div>{note && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{note}</p>}</div>)}</div>);
+    } else if (/^\s*(?:•|[1-9]\.)/.test(a)) {
+      const ordered = /^\s*[1-9]\./.test(a);
+      const pattern = ordered ? /^\s*[1-9]\.\s*/ : /^\s*•\s*/;
+      const items = [a.replace(pattern, "")];
+      while (i + 1 < rows.length && pattern.test(summaryText(rows[i + 1][0]))) items.push(summaryText(rows[++i][0]).replace(pattern, ""));
+      const List = ordered ? "ol" : "ul";
+      blocks.push(<List key={i} className={`${ordered ? "list-decimal" : "list-disc"} pl-5 text-sm space-y-1`}>{items.map((item, j) => <li key={j} className="whitespace-pre-wrap">{item}</li>)}</List>);
+    } else if (i === 0) {
+      blocks.push(<p key={i} className="text-lg font-semibold">{a}</p>);
+    } else if (/^\s*As of\b/i.test(a)) {
+      blocks.push(<p key={i} className="text-sm text-slate-600 dark:text-slate-300">{a}</p>);
+    } else {
+      blocks.push(...row.filter((cell) => cell !== "").map((cell, j) => headings.has(cell.trim()) ? <h2 key={`${i}-${j}`} className="font-bold text-lg pt-2">{cell}</h2> : <p key={`${i}-${j}`} className="whitespace-pre-wrap text-sm">{cell}</p>));
+    }
+  }
+  return blocks;
+}
+
 export default function FinancesView({ onDone }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -26,11 +57,7 @@ export default function FinancesView({ onDone }) {
       {!data && !error && <p>Loading finances…</p>}
       {data && <>
         <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4 space-y-2">
-          {data.summary.map((row, i) => {
-            const cells = row.filter((cell) => cell !== "");
-            if (!cells.length) return null;
-            return <div key={i} className="space-y-1">{cells.map((cell, j) => headings.has(cell.trim()) ? <h2 key={j} className="font-bold text-lg pt-2">{cell}</h2> : <p key={j} className="whitespace-pre-wrap text-sm">{cell}</p>)}</div>;
-          })}
+          <Summary rows={data.summary} />
         </section>
         <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4">
           <h2 className="font-bold text-lg mb-2">Costs and collections</h2>
