@@ -101,6 +101,7 @@ function doPost(e) {
   if (action === "botroster") return json_(botRoster_(payload));
   if (action === "botemail") return json_(botEmail_(payload));
   if (action === "botsetcourt") return json_(botSetCourt_(payload));
+  if (action === "botsetcharge") return json_(botSetCharge_(payload));
 
   // Existing POST actions
   if (action === "signup") {
@@ -543,6 +544,66 @@ function botAddReservation_(p) {
     return { ok: true, duplicate: false, id: newId };
   } finally {
     lock.releaseLock();
+  }
+}
+
+
+function botSetCharge_(p) {
+  try {
+    var secret = PropertiesService.getScriptProperties().getProperty("BOT_SHARED_SECRET");
+    if (!secret || !p || p.secret !== secret) return { ok: false, error: "forbidden" };
+    if (p.reservationId === undefined || p.reservationId === null || String(p.reservationId).trim() === "")
+      return { ok: false, error: "bad_request" };
+    var lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    var result, users = [];
+    try {
+      var reservations = getSheet_(RESERVATIONS_SHEET_NAME).getDataRange().getValues();
+      var ri = headerIndexMap_(reservations[0] || []);
+      if (["Id", "Status", "Court", "Date", "BaseFee"].some(function (key) { return !(key in ri); }))
+        throw new Error("Reservations sheet missing required columns");
+      var reservation = null;
+      for (var i = 1; i < reservations.length; i++) {
+        if (String(reservations[i][ri.Id]).trim() === String(p.reservationId).trim()) { reservation = reservations[i]; break; }
+      }
+      if (!reservation) return { ok: false, error: "unknown_reservation" };
+      if (String(reservation[ri.Status]).trim().toLowerCase() !== "reserved") return { ok: false, error: "not_reserved" };
+      if (["North", "South"].indexOf(String(reservation[ri.Court]).trim()) < 0) return { ok: false, error: "invalid_court" };
+      var date = formatYmdFromAny_(reservation[ri.Date]);
+      var today = Utilities.formatDate(new Date(), "America/Los_Angeles", "yyyy-MM-dd");
+      if (!date || date < "2026-12-01" || date >= today) return { ok: false, error: "invalid_date" };
+      if (Number(reservation[ri.BaseFee]) !== 10) return { ok: false, error: "invalid_base_fee" };
+      var sheet = getSheet_(ATTENDANCE_SHEET_NAME);
+      var values = sheet.getDataRange().getValues();
+      var idx = headerIndexMap_(values[0] || []);
+      var charge = idx["Charge (auto)"] !== undefined ? idx["Charge (auto)"] : idx.Charge;
+      if ([idx.ReservationId, idx.UserId, idx["Present (1/0)"], charge].some(function (v) { return v === undefined; }))
+        throw new Error("Attendance sheet missing required columns");
+      var count = 0, changes = [];
+      for (var j = 1; j < values.length; j++) {
+        var row = values[j];
+        if (String(row[idx.ReservationId]).trim() !== String(p.reservationId).trim() || Number(row[idx["Present (1/0)"]]) !== 1) continue;
+        count++;
+        if (Number(row[charge]) === 10) changes.push({ sheetRow: j + 1, userId: row[idx.UserId], from: 10, to: 7 });
+      }
+      if (count < 8) return { ok: false, error: "not_full" };
+      if (p.apply !== true) return { ok: true, dryRun: true, count: count, changes: changes };
+      changes.forEach(function (change) {
+        sheet.getRange(change.sheetRow, charge + 1).setValue(7);
+        if (change.userId && users.indexOf(String(change.userId)) < 0) users.push(String(change.userId));
+      });
+      SpreadsheetApp.flush();
+      result = { ok: true, applied: true, count: count, changed: changes.length };
+    } finally {
+      lock.releaseLock();
+    }
+    users.forEach(function (userId) {
+      try { applyCredits_(userId); } catch (err) { console.error("Credit application failed: " + err); }
+    });
+    return result;
+  } catch (err) {
+    console.error("botsetcharge failed: " + err);
+    return { ok: false, error: "internal_error" };
   }
 }
 
