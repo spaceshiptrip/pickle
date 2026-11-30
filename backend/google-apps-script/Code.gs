@@ -6,7 +6,7 @@ var RESERVATIONS_SHEET_NAME = "Reservations";
 var FEES_SHEET_NAME = "Fees";
 var APPROVALS_SHEET_NAME = "Approvals";
 
-var FINANCE_SHEET_ID = "1d56Wqm1-ZWBEtewTHf7YqpDQXy5M10Uqvtl5Q_2m-I";
+var FINANCE_SHEET_ID = "1d56Wqm1-ZWBEtewTHf7YqpDQXy5M10Uqvtl5Q_2mC-I";
 var FINANCE_MIN_ROLE = "admin";
 
 var DEFAULT_HOURS = 2;
@@ -107,7 +107,7 @@ function doGet(e) {
 
 function finances_() {
   var cache = CacheService.getScriptCache();
-  var cached = cache.get("finances_v1");
+  var cached = cache.get("finances_v2");
   if (cached) return JSON.parse(cached);
   var book = SpreadsheetApp.openById(FINANCE_SHEET_ID);
   var summary = book.getSheetByName("Summary").getRange("A1:C38").getDisplayValues();
@@ -123,7 +123,7 @@ function finances_() {
     });
   });
   var result = { ok: true, summary: summary, months: months };
-  cache.put("finances_v1", JSON.stringify(result), 600);
+  cache.put("finances_v2", JSON.stringify(result), 600);
   return result;
 }
 
