@@ -918,6 +918,7 @@ function signup_(payload, ctx) {
   }
 
   // ---- Build rows (2D array) ----
+  var householdKids = householdKids_(ctx.user);
   var rows = players.map(function (p) {
     var rowObj = {};
     attendees.header.forEach(function (h) {
@@ -928,7 +929,8 @@ function signup_(payload, ctx) {
     rowObj["Hours"] = DEFAULT_HOURS;
     rowObj["Player Name"] = p;
     rowObj["Present (1/0)"] = 1;
-    rowObj["Charge (auto)"] = perPerson;
+    rowObj["Charge (auto)"] = householdKids.indexOf(p.trim().toLowerCase()) !== -1
+      ? Math.min(perPerson, 5) : perPerson;
     rowObj["PAID"] = ctx.role === "admin" && payload.markPaid ? perPerson : 0;
 
     rowObj["ReservationId"] = res.Id;
@@ -1297,6 +1299,7 @@ function auth_whoami_(payload) {
         .trim(),
       name: user.Name,
       venmo: user.Venmo,
+      hasKids: householdKids_(user).length > 0,
     },
   };
 }
@@ -2109,9 +2112,33 @@ function rowToUser_(header, row, idx) {
     Venmo: String(row[idx["Venmo"]] || "").trim(),
     PinHash: String(row[idx["PinHash"]] || "").trim(),
     Active: active,
+    Kids: idx["Kids"] === undefined ? [] : String(row[idx["Kids"]] || "").split(",").map(function (name) { return name.trim(); }).filter(Boolean),
+    Household: idx["Household"] === undefined ? "" : String(row[idx["Household"]] || "").trim(),
     Group:
       idx["Group"] !== undefined ? String(row[idx["Group"]] || "").trim() : "",
   };
+}
+
+function householdKids_(user) {
+  if (!user) return [];
+  var names = {};
+  function addKids(kids) {
+    (kids || []).forEach(function (name) {
+      var key = String(name || "").trim().toLowerCase();
+      if (key) names[key] = true;
+    });
+  }
+  addKids(user.Kids);
+  var household = String(user.Household || "").trim();
+  if (household) {
+    var table = readTable_(sheetByName(USERS_SHEET_NAME));
+    var idx = headerIndexMap_(table.header);
+    table.rows.forEach(function (row) {
+      var member = rowToUser_(table.header, row, idx);
+      if (member.Active && member.Household === household) addKids(member.Kids);
+    });
+  }
+  return Object.keys(names);
 }
 
 /** -------- Approval helpers -------- */
