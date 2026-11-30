@@ -43,7 +43,7 @@ function name (`migrateUsersToLoginHash` vs `migrateUsersToLoginHash_`).
   October 29 (170 rows marked).
 - **Venmo notes are inconsistent** when people pay outside the app button:
   missing dates, wrong dates, several sessions in one note.
-- **Venmo names don't match sheet names** (Marvin Mangahis → Marv). The Users
+- **Venmo names don't match sheet names** (Marvin M. → Marv). The Users
   tab has a `Venmo` column, but it is not filled in.
 - **Partial payments** can't be recorded as "partial" by `markPaid_`, which
   sets PAID to the full charge or 0.
@@ -68,11 +68,11 @@ Next: go live after a few trial texts -> book on request + My Reservations -> au
    Venmo) vs what was owed -> shortfall per month and per session, who is behind, and
    which sessions lost money (few players on two courts, unpaid guests, prime/lights rates).
    Family pricing (kids half price / household cap): DECIDE AFTER this deep dive.
-   Known item: Jason Villamater (UserId 33). Venmo shows only $10 on 11/23 (note 11/22)
+   Known item: Jason (UserId 33). Venmo shows only $10 on 11/23 (note 11/22)
    and $10 on 11/25, but Attendance marks 4 rows paid (11/22 + "+1", 11/25 + "+1" = $40).
-   Plus 8/12 row 412 ($10 unpaid) is under JayViray (32), likely his pre-revamp $10.
+   Plus 8/12 row 412 ($10 unpaid) is under user 32 (the mix-up name), likely his pre-revamp $10.
    Possible gap $30 unless the guests paid another way. Jay OK to forgive; settle here.
-3. Venmo cleanup (Jennifer Rivera -> Jenn; skip outgoing "You paid" / transfers).
+3. Venmo cleanup (Jennifer R. -> Jenn; skip outgoing "You paid" / transfers).
 4. Pickle sheet tools (Jay, 2026-11-27): ONE core, two wrappers, no AI inside.
    - Core: plain Python functions in ath-bot (e.g. ops/pickle_sheet.py): add_session,
      set_visibility, add_player, mark_paid, add_user. Each calls an Apps Script backend
@@ -88,9 +88,9 @@ Next: go live after a few trial texts -> book on request + My Reservations -> au
      auto-release, reservation sync, billing); ad-hoc work = admin buttons in the app
      (UI/UX refresh); the MCP stays only as a convenience.
 4d. ZELLE PAYMENTS (Jay, 2026-11-27): some players pay by Zelle (Bank of America), e.g.
-   "Vincent Calanoc sent you $10.00 for \"ATHENAEUM 11 26 26\"". Today these arrive as BofA
+   "Vincent C. sent you $10.00 for \"ATHENAEUM 11 26 26\"". Today these arrive as BofA
    text alerts on Jay's phone (not readable by the bot). Plan: turn on BofA Zelle EMAIL alerts
-   to torres.jay@gmail.com, then the Venmo checker also reads them (same payer matching via
+   to [REDACTED: see local config], then the Venmo checker also reads them (same payer matching via
    Users.VenmoName / a new ZelleName, same date parsing incl. "11 26 26"). Until then Jay tells
    Claude and Claude marks paid (thank-you text goes out automatically).
 4e. Account-aware texts (Jay, 2026-11-28): texts describe the ACCOUNT, not just the holder:
@@ -198,7 +198,7 @@ Claude usage: 65% used, resets Thu 11/26; one free reset expires Dec 10
 10. [ ] After-game texts (in progress): everyone who played gets "thanks +
    paid / not yet paid"; two fixed templates; replaces the unpaid-only
    template in pickleball-ops send tool. Wording agreed 2026-11-22 (paid /
-   not paid, "Hi <name>", app link first, then "text Jay at 818-653-9874").
+   not paid, "Hi <name>", app link first, then "text Jay at [REDACTED: see local config]").
 10b. [ ] Payment-received text (Jay OK 2026-11-22): a launchd job on the Mac
    every 10 min reads newly paid rows (VenmoLog done) and texts "Got your $X
    for <Day>, thank you! You're marked PAID." (fixed template, SMS/iMessage by
@@ -232,7 +232,7 @@ Claude usage: 65% used, resets Thu 11/26; one free reset expires Dec 10
      Athenaeum. See you there! Can't make it? Cancel at https://pickle.nadabarkada.com."
      Paid: "🤖 Hi {first}! Pickle Bot here. Got your ${amt} for {Dow M/D}, thank you!
      You're marked PAID. Check anytime at https://pickle.nadabarkada.com."
-   - Venmo: household names (Jennifer Rivera is on Randy's VenmoName -> Jenn's payments
+   - Venmo: household names (Jenn's full Venmo name is on Randy's VenmoName -> Jenn's payments
      credit Randy -> review); outgoing "You paid ..." emails and bank transfers -> skipped.
    - Visibility/auth cleanup (role vs groups vs user IDs confusing; multi-group users never
      match a group); Users.Notes may hold plaintext PINs -> remove.
