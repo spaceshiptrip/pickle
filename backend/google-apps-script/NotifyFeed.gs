@@ -43,7 +43,7 @@ function botFeed_(p) {
     if (!ids[id]) continue;
     var uid = str(value(r, ai, "UserId"));
     if (uid) userIds[uid] = true;
-    rows.push({ row: i + 1, date: dateString(value(r, ai, "Date")), reservationId: id, name: str(value(r, ai, "Player Name")), userId: uid, present: Number(value(r, ai, "Present (1/0)")) === 1 ? 1 : 0, charge: num_(value(r, ai, "Charge (auto)")), paid: num_(value(r, ai, "PAID")) });
+    rows.push({ row: i + 1, date: dateString(value(r, ai, "Date")), reservationId: id, name: str(value(r, ai, "Player Name")), userId: uid, status: str(value(r, ai, "Status")), present: Number(value(r, ai, "Present (1/0)")) === 1 ? 1 : 0, charge: num_(value(r, ai, "Charge (auto)")), paid: num_(value(r, ai, "PAID")) });
   }
   var ut = readTable_(sheetByName(USERS_SHEET_NAME)), ui = headerIndexMap_(ut.header), users = [];
   ut.rows.forEach(function(r) {

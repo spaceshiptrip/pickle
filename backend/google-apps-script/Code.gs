@@ -927,7 +927,9 @@ function creditRows_(userId) {
       ? new Date(Number(raw.slice(0, 4)), Number(raw.slice(5, 7)) - 1, Number(raw.slice(8, 10)))
       : parseSheetDate_(raw);
     if (!date || date < new Date(2026, 11, 1) || !userId ||
-        String(row[idx["UserId"]]) !== String(userId) || Number(row[idx["Present (1/0)"]]) !== 1) return;
+        String(row[idx["UserId"]]) !== String(userId) ||
+        (Number(row[idx["Present (1/0)"]]) !== 1 &&
+         !(idx["Status"] !== undefined && ["late", "released"].indexOf(String(row[idx["Status"]])) !== -1))) return;
     rows.push({ sheetRow: i + 2, date: date, paid: Number(row[idx["PAID"]]) || 0, charge: Number(row[chargeCol]) || 0 });
   });
   return { sheet: sh, paidCol: idx["PAID"] + 1, rows: rows };
@@ -976,6 +978,62 @@ function applyCreditsSafely_(userId) {
   try { applyCredits_(userId); } catch (err) { console.error("Credit application failed: " + err); }
 }
 
+// Waitlist and late-cancel rules begin with December 2026 reservations.
+function waitlistDate_(res) {
+  if (!res || !res.Date) return "";
+  if (typeof res.Date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(res.Date.trim())) return res.Date.trim();
+  var d = parseSheetDate_(res.Date);
+  return d ? Utilities.formatDate(d, "America/Los_Angeles", "yyyy-MM-dd") : "";
+}
+
+function attendanceStatus_(sh, table) {
+  var idx = headerIndexMap_(table.header);
+  if (idx.Status === undefined) {
+    sh.getRange(1, table.header.length + 1).setValue("Status");
+    table.header.push("Status");
+    idx.Status = table.header.length - 1;
+  }
+  return idx;
+}
+
+// Called while the script lock is held. Return affected users for credit application after unlocking.
+function releaseLate_(sh, table, idx, reservationId) {
+  for (var i = 0; i < table.rows.length; i++) {
+    var row = table.rows[i];
+    if (String(row[idx.ReservationId]) !== String(reservationId) || row[idx.Status] !== "late") continue;
+    var charge = idx["Charge (auto)"] !== undefined ? idx["Charge (auto)"] : idx.Charge;
+    sh.getRange(i + 2, charge + 1).setValue(0);
+    sh.getRange(i + 2, idx.Status + 1).setValue("released");
+    row[charge] = 0; row[idx.Status] = "released";
+    return idx.UserId === undefined ? "" : row[idx.UserId];
+  }
+  return "";
+}
+
+function promote_(reservationId, res, sh, table, idx) {
+  var count = table.rows.filter(function (row) {
+    return String(row[idx.ReservationId]) === String(reservationId) && Number(row[idx["Present (1/0)"]]) === 1;
+  }).length;
+  var capacity = Number(res.Capacity) || 0, affected = [];
+  var rate = round2_((Number(res.BaseFee) || 0) + sum_((res.Fees || []).map(function (f) { return Number(f.Amount) || 0; })));
+  for (var i = 0; capacity > 0 && count < capacity && i < table.rows.length; i++) {
+    var row = table.rows[i];
+    if (String(row[idx.ReservationId]) !== String(reservationId) || row[idx.Status] !== "waitlist") continue;
+    var userId = idx.UserId === undefined ? "" : row[idx.UserId];
+    var user = userId ? findUserById_(userId) : null;
+    var kids = householdKids_(user);
+    var charge = kids.indexOf(String(row[idx["Player Name"]] || "").trim().toLowerCase()) !== -1 ? Math.min(rate, 5) : rate;
+    var chargeCol = idx["Charge (auto)"] !== undefined ? idx["Charge (auto)"] : idx.Charge;
+    sh.getRange(i + 2, idx["Present (1/0)"] + 1).setValue(1);
+    sh.getRange(i + 2, idx.Status + 1).setValue("");
+    sh.getRange(i + 2, chargeCol + 1).setValue(charge);
+    row[idx["Present (1/0)"]] = 1; row[idx.Status] = ""; row[chargeCol] = charge;
+    affected.push(userId, releaseLate_(sh, table, idx, reservationId));
+    count++;
+  }
+  return affected;
+}
+
 function signup_(payload, ctx) {
   if (!payload || !payload.reservationId)
     return { ok: false, error: "bad_request" };
@@ -990,6 +1048,9 @@ function signup_(payload, ctx) {
   var sh = sheetByName(ATTENDANCE_SHEET_NAME);
   var attendees = readTable_(sh);
   var hasUserId = idxHasHeader_(attendees.header, "UserId");
+  var enabled = waitlistDate_(res) >= "2026-12-01";
+  var creditUsers = [];
+  if (enabled) attendanceStatus_(sh, attendees);
 
   // ---- Determine players to add ----
   var players = [];
@@ -1047,7 +1108,8 @@ function signup_(payload, ctx) {
     return true;
   });
   var capacity = Number(res.Capacity) || 0;
-  if (ctx.role !== "admin" && capacity > 0 && presentCount + players.length > capacity) {
+  var waitlisted = enabled && ctx.role !== "admin" && capacity > 0 && presentCount >= capacity;
+  if (!waitlisted && ctx.role !== "admin" && capacity > 0 && presentCount + players.length > capacity) {
     return { ok: false, error: "full", spotsLeft: Math.max(0, capacity - presentCount) };
   }
 
@@ -1090,9 +1152,11 @@ function signup_(payload, ctx) {
     rowObj["Date"] = res.Date;
     rowObj["Hours"] = DEFAULT_HOURS;
     rowObj["Player Name"] = p;
-    rowObj["Present (1/0)"] = 1;
+    rowObj["Present (1/0)"] = waitlisted ? 0 : 1;
+    if (waitlisted) rowObj["Status"] = "waitlist";
     rowObj["Charge (auto)"] = householdKids.indexOf(p.trim().toLowerCase()) !== -1
       ? Math.min(perPerson, 5) : perPerson;
+    if (waitlisted) rowObj["Charge (auto)"] = 0;
     rowObj["PAID"] = ctx.role === "admin" && payload.markPaid ? perPerson : 0;
 
     rowObj["ReservationId"] = res.Id;
@@ -1121,7 +1185,10 @@ function signup_(payload, ctx) {
     ).setValues(rows);
   }
 
-  var result = {
+  if (enabled && !waitlisted) players.forEach(function () {
+    creditUsers.push(releaseLate_(sh, attendees, idx, res.Id));
+  });
+  var result = waitlisted ? { ok: true, waitlisted: players.length } : {
     ok: true,
     perPerson: perPerson,
     count: players.length,
@@ -1131,6 +1198,7 @@ function signup_(payload, ctx) {
     SpreadsheetApp.flush();
     lock.releaseLock();
   }
+  creditUsers.forEach(function (id) { if (id) applyCreditsSafely_(id); });
   applyCreditsSafely_(ctx.user && ctx.user.UserId);
   return result;
 }
@@ -1142,6 +1210,10 @@ function unrsvp_(payload, ctx) {
   var sheetRow = Number(payload.sheetRow || 0);
   if (!sheetRow || sheetRow < 2) return { ok: false, error: "bad_request" };
 
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  var affected = [];
+  try {
   var sh = sheetByName(ATTENDANCE_SHEET_NAME);
   var t = readTable_(sh);
   var idx = headerIndexMap_(t.header);
@@ -1176,9 +1248,35 @@ function unrsvp_(payload, ctx) {
     }
   }
 
-  // Set Present (1/0) = 0
+  var res = findReservation_(payload.reservationId);
+  var date = waitlistDate_(res), enabled = date >= "2026-12-01";
+  if (enabled) idx = attendanceStatus_(sh, t);
+  var wasPresent = Number(row[idx["Present (1/0)"]]) === 1;
+  var status = enabled ? String(row[idx.Status] || "") : "";
+  if (enabled && status === "waitlist") {
+    sh.getRange(sheetRow, idx.Status + 1).setValue("");
+  } else if (enabled && wasPresent) {
+    var start = res.Start instanceof Date ? Utilities.formatDate(res.Start, "America/Los_Angeles", "HH:mm") : String(res.Start || "").trim();
+    var match = start.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+    if (match) {
+      var hour = Number(match[1]);
+      if (match[3]) hour = hour % 12 + (match[3].toUpperCase() === "PM" ? 12 : 0);
+      var startAt = Utilities.parseDate(date + " " + ("0" + hour).slice(-2) + ":" + match[2], "America/Los_Angeles", "yyyy-MM-dd HH:mm");
+      var remaining = startAt.getTime() - Date.now();
+      if (remaining >= 0 && remaining <= 30 * 60 * 60 * 1000) {
+        sh.getRange(sheetRow, idx.Status + 1).setValue("late");
+        row[idx.Status] = "late";
+      }
+    }
+  }
   sh.getRange(sheetRow, idx["Present (1/0)"] + 1).setValue(0);
-
+  row[idx["Present (1/0)"]] = 0;
+  if (enabled && wasPresent) affected = promote_(payload.reservationId, res, sh, t, idx);
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+  affected.forEach(function (id) { if (id) applyCreditsSafely_(id); });
   return { ok: true };
 }
 

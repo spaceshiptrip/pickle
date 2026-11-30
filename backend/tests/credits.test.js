@@ -15,7 +15,7 @@ function run(excess) {
     getDataRange: () => ({getValues: () => [header, ...rows].map(row => [...row])}),
     getLastRow: () => rows.length + 1,
     getRange: (row, col) => ({
-      setValue: value => { assert.equal(locked, true); rows[row - 2][col - 1] = value; },
+      setValue: value => { assert.equal(locked, true); (row === 1 ? header : rows[row - 2])[col - 1] = value; },
       setValues: values => { assert.equal(locked, true); rows.push(...values.map(value => [...value])); },
     }),
   };
