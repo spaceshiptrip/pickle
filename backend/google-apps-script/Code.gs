@@ -8,6 +8,7 @@ var APPROVALS_SHEET_NAME = "Approvals";
 
 var FINANCE_SHEET_ID = "1d56Wqm1-ZWBEtewTHf7YqpDQXy5M10Uqvtl5Q_2mC-I";
 var FINANCE_MIN_ROLE = "admin";
+var FINANCE_REVIEWERS = ["5", "3"];
 
 var DEFAULT_HOURS = 2;
 
@@ -33,7 +34,7 @@ function doGet(e) {
     var financeCtx;
     try { financeCtx = requireAuth_(e, null); }
     catch (err) { return json_({ ok: false, error: "forbidden" }); }
-    if (roleRank_(financeCtx.role) < roleRank_(FINANCE_MIN_ROLE)) {
+    if (!canSeeFinances_(financeCtx)) {
       return json_({ ok: false, error: "forbidden" });
     }
     return json_(finances_());
@@ -304,6 +305,11 @@ function roleRank_(role) {
   if (role === "memberplus") return 3;
   if (role === "member") return 2;
   return 1; // guest
+}
+
+function canSeeFinances_(ctx) {
+  return roleRank_(ctx.role) >= roleRank_(FINANCE_MIN_ROLE) ||
+    FINANCE_REVIEWERS.indexOf(String(ctx.userId)) !== -1;
 }
 
 function visibilityRank_(vis) {
@@ -1565,6 +1571,7 @@ function auth_whoami_(payload) {
       venmo: user.Venmo,
       hasKids: householdKids_(user).length > 0,
       credit: creditFor_(user.UserId),
+      canSeeFinances: canSeeFinances_({ role: user.Role, userId: user.UserId }),
     },
   };
 }

@@ -192,7 +192,7 @@ export default function App() {
     );
   }
 
-  if (showFinances && user.role?.toLowerCase() === "admin") {
+  if (showFinances && user?.canSeeFinances) {
     return <FinancesView onDone={() => setShowFinances(false)} />;
   }
 
@@ -284,7 +284,7 @@ export default function App() {
               Reports
             </button>
 
-            {user.role?.toLowerCase() === "admin" && <button
+            {user?.canSeeFinances && <button
               type="button" onClick={() => setShowFinances(true)}
               className="rounded-xl px-3 py-2 text-xs font-extrabold bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-100 transition"
             >Finances</button>}
