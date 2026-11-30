@@ -814,6 +814,72 @@ function listAttendance_(e, ctx) {
   return { ok: true, attendees: out };
 }
 
+// Credit accounting starts with attendance on December 1, 2026.
+function creditRows_(userId) {
+  var sh = sheetByName(ATTENDANCE_SHEET_NAME);
+  var values = sh.getDataRange().getValues();
+  var table = readTable_(sh);
+  var idx = headerIndexMap_(table.header);
+  var chargeCol = idx["Charge (auto)"] !== undefined ? idx["Charge (auto)"] : idx["Charge"];
+  if ([idx["Date"], idx["UserId"], idx["Present (1/0)"], idx["PAID"], chargeCol].some(function (v) { return v === undefined; }))
+    throw new Error("Attendance missing credit columns");
+  var rows = [];
+  values.slice(1).forEach(function (row, i) {
+    if (!row.join("").trim()) return;
+    var raw = row[idx["Date"]];
+    var date = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())
+      ? new Date(Number(raw.slice(0, 4)), Number(raw.slice(5, 7)) - 1, Number(raw.slice(8, 10)))
+      : parseSheetDate_(raw);
+    if (!date || date < new Date(2026, 11, 1) || !userId ||
+        String(row[idx["UserId"]]) !== String(userId) || Number(row[idx["Present (1/0)"]]) !== 1) return;
+    rows.push({ sheetRow: i + 2, date: date, paid: Number(row[idx["PAID"]]) || 0, charge: Number(row[chargeCol]) || 0 });
+  });
+  return { sheet: sh, paidCol: idx["PAID"] + 1, rows: rows };
+}
+
+function creditFor_(userId) {
+  return round2_(creditRows_(userId).rows.reduce(function (total, row) {
+    return total + Math.max(0, row.paid - row.charge);
+  }, 0));
+}
+
+function applyCredits_(userId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var data = creditRows_(userId);
+    var rows = data.rows;
+    var totalBefore = round2_(rows.reduce(function (sum, row) { return sum + row.paid; }, 0));
+    var credits = rows.filter(function (row) { return row.paid > row.charge; });
+    var open = rows.filter(function (row) { return row.paid < row.charge; })
+      .sort(function (a, b) { return a.date - b.date || a.sheetRow - b.sheetRow; });
+    var moved = 0;
+    credits.forEach(function (credit) {
+      open.forEach(function (target) {
+        var amount = round2_(Math.min(credit.paid - credit.charge, target.charge - target.paid));
+        if (amount <= 0) return;
+        credit.paid = round2_(credit.paid - amount);
+        target.paid = round2_(target.paid + amount);
+        credit.changed = target.changed = true;
+        moved = round2_(moved + amount);
+      });
+    });
+    var totalAfter = round2_(rows.reduce(function (sum, row) { return sum + row.paid; }, 0));
+    if (totalBefore !== totalAfter) throw new Error("Credit transfer changed PAID total");
+    rows.forEach(function (row) {
+      if (row.changed) data.sheet.getRange(row.sheetRow, data.paidCol).setValue(row.paid);
+    });
+    SpreadsheetApp.flush();
+    return { moved: moved, credit: round2_(credits.reduce(function (sum, row) { return sum + Math.max(0, row.paid - row.charge); }, 0)) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function applyCreditsSafely_(userId) {
+  try { applyCredits_(userId); } catch (err) { console.error("Credit application failed: " + err); }
+}
+
 function signup_(payload, ctx) {
   if (!payload || !payload.reservationId)
     return { ok: false, error: "bad_request" };
@@ -959,7 +1025,7 @@ function signup_(payload, ctx) {
     ).setValues(rows);
   }
 
-  return {
+  var result = {
     ok: true,
     perPerson: perPerson,
     count: players.length,
@@ -969,6 +1035,8 @@ function signup_(payload, ctx) {
     SpreadsheetApp.flush();
     lock.releaseLock();
   }
+  applyCreditsSafely_(ctx.user && ctx.user.UserId);
+  return result;
 }
 
 function unrsvp_(payload, ctx) {
@@ -1051,6 +1119,7 @@ function markPaid_(payload) {
         : 0;
 
     sh.getRange(sheetRow, idx["PAID"] + 1).setValue(payload.paid ? charge : 0);
+    applyCreditsSafely_(at.rows[tableRowIndex][idx["UserId"]]);
     return { ok: true };
   }
 
@@ -1083,6 +1152,7 @@ function markPaid_(payload) {
   sh.getRange(rowIndex + 2, idx["PAID"] + 1).setValue(
     payload.paid ? charge : 0,
   );
+  applyCreditsSafely_(at.rows[rowIndex][idx["UserId"]]);
   return { ok: true };
 }
 
@@ -1300,6 +1370,7 @@ function auth_whoami_(payload) {
       name: user.Name,
       venmo: user.Venmo,
       hasKids: householdKids_(user).length > 0,
+      credit: creditFor_(user.UserId),
     },
   };
 }

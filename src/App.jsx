@@ -300,6 +300,8 @@ export default function App() {
           {user?.hasKids && <span className="block mt-1"><span className="font-semibold">Household rate:</span> your kids are $5 when they play with you.</span>}
         </div>
 
+        {user?.credit > 0 && <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">You have ${user.credit} credit toward your next game.</p>}
+
         {unpaidSessions.length > 0 && (
           <div className="mb-4 rounded-xl bg-blue-50 dark:bg-slate-800 p-4">
             <div className="flex flex-wrap items-center gap-3">
