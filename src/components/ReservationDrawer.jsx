@@ -163,7 +163,7 @@ function closeModal(result) {
 
 
 
-async function confirmTextWarningAsync() {
+async function confirmTextWarningAsync(isCancellation = false) {
   if (!needsTextWarning) return true;
 
   const when = reservation?.Date && reservation?.Start
@@ -174,7 +174,9 @@ async function confirmTextWarningAsync() {
     title: 'Heads up',
     message:
       `⚠️ ${when} starts in under 30 hours.\n\n` +
-      `You MUST text Jay to coordinate.\n\n` +
+      (isCancellation
+        ? `Canceling now: you'll still cover this spot unless someone takes it. We'll let you know if they do.\n\n`
+        : `You MUST text Jay to coordinate.\n\n`) +
       `Continue anyway?`,
     confirmText: 'Continue',
     cancelText: 'Text Jay',
@@ -197,13 +199,13 @@ async function confirmTextWarningAsync() {
   const isSignedUp = useMemo(() => {
     if (!myName) return false;
     const me = myName.toLowerCase();
-    return (roster || []).some(r => String(r.Player || '').trim().toLowerCase() === me);
+    return (roster || []).some(r => !['late', 'released'].includes(String(r.Status || '').toLowerCase()) && String(r.Player || '').trim().toLowerCase() === me);
   }, [roster, myName]);
 
 
 async function cancelRsvp(sheetRow) {
   if (uiLocked) return;
-  if (!(await confirmTextWarningAsync())) return;
+  if (!(await confirmTextWarningAsync(true))) return;
 
   const ok = await askConfirm({
     title: 'Cancel RSVP?',
@@ -272,7 +274,10 @@ async function adminCancelRsvp(sheetRow) {
     setRosterLoading(true);
     try {
       const r = await apiGet({ action: 'listattendance', reservationId: reservation.Id });
-      if (r?.ok) setRoster(r.attendees || []);
+      if (r?.ok) {
+        setRoster(r.attendees || []);
+        return r.attendees || [];
+      }
     } finally {
       setRosterLoading(false);
     }
@@ -407,9 +412,14 @@ const suggestedTotalDue = useMemo(() => {
 }, [perPlayer, signupCount]);
 
 
-  const used = rosterLoading ? '…' : roster.length;
+  const rosterStatus = (r) => String(r.Status || '').trim().toLowerCase();
+  const activeRoster = roster.filter((r) => rosterStatus(r) !== 'waitlist');
+  const waitlist = roster.filter((r) => rosterStatus(r) === 'waitlist');
+  const occupied = roster.filter((r) => !['waitlist', 'released'].includes(rosterStatus(r))).length;
+  const used = rosterLoading ? '…' : occupied;
 
   const cap = reservation.Capacity || 0;
+  const isFull = cap > 0 && occupied >= cap;
 
   function ensureOtherArrayLength(nextPlayers) {
     const nextOthers = [...playerOthers];
@@ -518,7 +528,10 @@ console.log('signup payload:', payload);
       return;
     }
 
-    await refreshRoster();
+    const updatedRoster = await refreshRoster();
+    const joinedWaitlist = updatedRoster?.some((r) =>
+      rosterStatus(r) === 'waitlist' && selected.some((name) => name.toLowerCase() === String(r.Player || '').trim().toLowerCase())
+    ) ?? isFull;
 
     setPlayers(['']);
     setPlayerOthers(['']);
@@ -527,7 +540,7 @@ console.log('signup payload:', payload);
 
 showToast(
   'success',
-  `Registered ${selected.length} player${selected.length === 1 ? '' : 's'}`
+  joinedWaitlist ? "You're on the waitlist. We'll text you if a spot opens." : `Registered ${selected.length} player${selected.length === 1 ? '' : 's'}`
 );
 
   } catch (e) {
@@ -894,6 +907,10 @@ className={`
                 </p>
               )}
 
+              {!isProposed && (
+                <p className={`text-sm ${subtleTextClass}`}>One court = 8 players max. Full? Join the waitlist.</p>
+              )}
+
               <div className="flex gap-2 mt-3 flex-wrap">
                 <button
                   className={`bg-blue-600 text-white rounded px-4 py-2 font-semibold inline-flex items-center gap-2
@@ -903,7 +920,7 @@ className={`
                   disabled={uiLocked}
                 >
                   {uiLocked && <Spinner />}
-                  {uiLocked ? 'Updating…' : (isProposed ? 'Sign up for proposal' : 'Register')}
+                  {uiLocked ? 'Updating…' : (isProposed ? 'Sign up for proposal' : isFull ? 'Join waitlist' : 'Register')}
                 </button>
                 
                 {!isProposed && (
@@ -979,7 +996,9 @@ className={`
 					  )}
 
 
-{!rosterLoading && roster.map((r) => {
+{!rosterLoading && activeRoster.map((r) => {
+  const rowStatus = rosterStatus(r);
+  const canceled = rowStatus === 'late' || rowStatus === 'released';
 
 
   const rowUserId = r.UserId ?? r.userId;
@@ -994,10 +1013,16 @@ className={`
   return (
     <tr
       key={r._sheetRow}
-      className="hover:bg-slate-50 dark:hover:bg-slate-800/60"
+      className={rowStatus === 'late' ? 'bg-rose-50 text-rose-900 dark:bg-rose-900/30 dark:text-rose-100' : rowStatus === 'released' ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'}
     >
       <td className="p-2 border border-slate-200 dark:border-slate-700">
         {r.Player}
+        {canceled && (
+          <div className="mt-1 text-xs">
+            <span className="mr-1 rounded bg-rose-600 px-1 font-bold text-white">C</span>
+            {rowStatus === 'late' ? 'Canceled - still holding a spot until someone takes it' : 'Canceled - spot filled'}
+          </div>
+        )}
       </td>
 
       <td className="p-2 border border-slate-200 dark:border-slate-700">
@@ -1023,7 +1048,7 @@ className={`
       {/* ✅ NON-ADMIN CANCEL BUTTON (only shows on YOUR rows) */}
       {!isAdmin && (
         <td className="p-2 border border-slate-200 dark:border-slate-700">
-          {isMine ? (
+          {isMine && !canceled ? (
             <button
               type="button"
               disabled={uiLocked}
@@ -1060,7 +1085,7 @@ className={`
 </button>
 
 
-            <button
+            {!canceled && <button
               type="button"
               disabled={uiLocked}
               onClick={() => r._sheetRow && adminCancelRsvp(r._sheetRow)}
@@ -1070,7 +1095,7 @@ className={`
                 ${uiLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
             >
               Cancel
-            </button>
+            </button>}
           </div>
         </td>
       )}
@@ -1079,7 +1104,7 @@ className={`
 })}
 
 
-					  {!rosterLoading && roster.length === 0 && (
+					  {!rosterLoading && activeRoster.length === 0 && (
 						<tr>
 						  <td colSpan={isAdmin ? 4 : 4} className="p-4 text-center text-slate-500 dark:text-slate-400">
 							No sign-ups yet
@@ -1090,6 +1115,16 @@ className={`
 
                 </table>
               </div>
+              {!rosterLoading && waitlist.length > 0 && (
+                <div className="mt-4">
+                  <div className="font-medium mb-2">Waitlist</div>
+                  <ol className="list-decimal pl-6 space-y-1 text-sm">
+                    {waitlist.map((r) => (
+                      <li key={r._sheetRow}>{r.Player}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
             </div>
 
             <div className="h-4" />
