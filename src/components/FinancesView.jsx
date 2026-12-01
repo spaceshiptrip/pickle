@@ -97,7 +97,7 @@ export default function FinancesView({ onDone }) {
       {!data && !error && <p>Loading finances…</p>}
       {data && <>
         {intro.length > 0 && <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4 space-y-2"><Summary rows={intro} intro /></section>}
-        {sections.map(({ title, rows }, index) => <details key={`${title}-${index}`} defaultOpen={OPEN_SECTIONS.has(normalizeHeading(title))} className="group rounded-xl bg-white dark:bg-slate-800 shadow">
+        {sections.map(({ title, rows }, index) => <details key={`${title}-${index}`} open={OPEN_SECTIONS.has(normalizeHeading(title))} className="group rounded-xl bg-white dark:bg-slate-800 shadow">
           <summary className="flex min-h-[44px] w-full cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-bold text-lg [&::-webkit-details-marker]:hidden">
             <span>{title}</span><svg className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
           </summary>
