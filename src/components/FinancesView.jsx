@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { apiGet } from "../api";
 
-const OPEN_SECTIONS = new Set(["Summary", "What it costs", "What changes in December"]);
+const normalizeHeading = (value) => String(value ?? "").trim().toLowerCase();
+const OPEN_SECTIONS = new Set(["summary", "what it costs", "what changes in december"]);
 const headings = new Set(["Summary", "What it costs", "Month by month", "What changes in December", "Monthly report from December"]);
 const columns = ["Month", "Price per game", "Court rentals", "Membership dues", "Costs (courts + dues)", "Collected (Venmo)", "Over / short", "Notes"];
 const money = (value) => typeof value === "number"
@@ -16,7 +17,7 @@ const differenceClass = (value) => Number(value) < 0 ? "text-red-700 dark:text-r
 
 const summaryText = (value) => roundTextMoney(value).replace("The table and charts are on the 'Dec 2025 - Nov 2026' tab.", "The table and chart are below.");
 
-function Summary({ rows }) {
+function Summary({ rows, intro = false }) {
   const blocks = [];
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i].map(summaryText);
@@ -34,12 +35,15 @@ function Summary({ rows }) {
       while (i + 1 < rows.length && pattern.test(summaryText(rows[i + 1][0]))) items.push(summaryText(rows[++i][0]).replace(pattern, ""));
       const List = ordered ? "ol" : "ul";
       blocks.push(<List key={i} className={`${ordered ? "list-decimal" : "list-disc"} pl-5 text-sm space-y-1`}>{items.map((item, j) => <li key={j} className="whitespace-pre-wrap">{item}</li>)}</List>);
-    } else if (i === 0) {
+    } else if (intro && i === 0) {
       blocks.push(<p key={i} className="text-lg font-semibold">{a}</p>);
     } else if (/^\s*As of\b/i.test(a)) {
       blocks.push(<p key={i} className="text-sm text-slate-600 dark:text-slate-300">{a}</p>);
     } else {
-      blocks.push(...row.filter((cell) => cell !== "").map((cell, j) => headings.has(cell.trim()) ? <h2 key={`${i}-${j}`} className="font-bold text-lg pt-2">{cell}</h2> : <p key={`${i}-${j}`} className="whitespace-pre-wrap text-sm">{cell}</p>));
+      blocks.push(...row.filter((cell) => cell !== "").map((cell, j) => {
+        const fresh = cell.match(/^(\s*Starting fresh:)([\s\S]*)$/i);
+        return fresh ? <p key={`${i}-${j}`} className="whitespace-pre-wrap text-sm rounded-xl bg-blue-50 dark:bg-blue-900/20 p-3"><strong>{fresh[1]}</strong>{fresh[2]}</p> : <p key={`${i}-${j}`} className="whitespace-pre-wrap text-sm">{cell}</p>;
+      }));
     }
   }
   return blocks;
@@ -60,7 +64,7 @@ export default function FinancesView({ onDone }) {
   const sections = [];
   const intro = [];
   for (const row of data?.summary || []) {
-    const headingIndex = row.findIndex((cell) => headings.has(String(cell ?? "").trim()));
+    const headingIndex = row.findIndex((cell) => Array.from(headings).some((heading) => normalizeHeading(heading) === normalizeHeading(cell)));
     if (headingIndex !== -1) {
       const title = String(row[headingIndex]).trim();
       const section = { title, rows: [] };
@@ -71,7 +75,7 @@ export default function FinancesView({ onDone }) {
       (sections.length ? sections[sections.length - 1].rows : intro).push(row);
     }
   }
-  if (data && !sections.some((section) => section.title === "Month by month")) {
+  if (data && !sections.some((section) => normalizeHeading(section.title) === "month by month")) {
     sections.push({ title: "Month by month", rows: [] });
   }
   let totalIndex = 0;
@@ -92,15 +96,15 @@ export default function FinancesView({ onDone }) {
       {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
       {!data && !error && <p>Loading finances…</p>}
       {data && <>
-        {intro.length > 0 && <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4 space-y-2"><Summary rows={intro} /></section>}
-        {sections.map(({ title, rows }, index) => <details key={`${title}-${index}`} defaultOpen={OPEN_SECTIONS.has(title)} className="group rounded-xl bg-white dark:bg-slate-800 shadow">
+        {intro.length > 0 && <section className="rounded-xl bg-white dark:bg-slate-800 shadow p-4 space-y-2"><Summary rows={intro} intro /></section>}
+        {sections.map(({ title, rows }, index) => <details key={`${title}-${index}`} defaultOpen={OPEN_SECTIONS.has(normalizeHeading(title))} className="group rounded-xl bg-white dark:bg-slate-800 shadow">
           <summary className="flex min-h-[44px] w-full cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-bold text-lg [&::-webkit-details-marker]:hidden">
             <span>{title}</span><svg className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
           </summary>
           <div className="px-4 pb-4 space-y-4">
-            {title === "Summary" && <div className="space-y-3">{totalRows.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm"><h4 className="font-bold">{row[0]}</h4><p>Courts + dues {money(row[4])} · Paid {money(row[5])}</p><p className={differenceClass(row[6])}>{differenceText(row[6])}</p></div>)}</div>}
+            {normalizeHeading(title) === "summary" && <div className="space-y-3">{totalRows.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm"><h4 className="font-bold">{row[0]}</h4><p>Courts + dues {money(row[4])} · Paid {money(row[5])}</p><p className={differenceClass(row[6])}>{differenceText(row[6])}</p></div>)}</div>}
             {rows.length > 0 && <div className="space-y-2"><Summary rows={rows} /></div>}
-            {title === "Month by month" && <>
+            {normalizeHeading(title) === "month by month" && <>
               <div>
                 <h3 className="font-bold text-lg mb-2">Each month</h3>
                 <p className="text-sm text-slate-600 dark:text-slate-300 mb-4"><span aria-hidden="true" className="inline-block w-3 h-3 mr-1 bg-slate-400" />Grey bar = court rentals + dues. <span aria-hidden="true" className="inline-block w-3 h-3 mr-1 bg-blue-500" />Blue bar = what players paid.</p>
