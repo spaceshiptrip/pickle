@@ -14,10 +14,11 @@ const ctx = vm.createContext({
   };}},
 });
 vm.runInContext(source, ctx);
-ctx.findSession_ = id => ['admin', 'memberplus', '5', '3'].includes(id) ? {UserId: id, ExpiresAtMs: Date.now() + 10000} : null;
-ctx.findUserById_ = id => ({Active: true, Role: id === 'admin' ? 'admin' : 'memberplus', UserId: id});
+ctx.findSession_ = id => ['admin', 'memberplus', 'member', 'guest', '5', '3'].includes(id) ? {UserId: id, ExpiresAtMs: Date.now() + 10000} : null;
+ctx.findUserById_ = id => ({Active: true, Role: id === '5' ? 'member' : id === '3' ? 'guest' : id, UserId: id});
 const call = sessionId => JSON.parse(ctx.doGet({parameter: {action: 'finances', sessionId}}));
-assert.equal(call('memberplus').error, 'forbidden');
+assert.equal(call('member').error, 'forbidden');
+assert.equal(call('guest').error, 'forbidden');
 assert.equal(call('').error, 'forbidden');
 assert.equal(reads, 0);
 const result = call('admin');
@@ -29,5 +30,5 @@ assert.equal(call('admin').ok, true);
 assert.equal(call('5').ok, true);
 assert.equal(call('3').ok, true);
 assert.equal(reads, 1);
-assert.equal(call('memberplus').error, 'forbidden');
+assert.equal(call('memberplus').ok, true);
 console.log('finances tests passed');

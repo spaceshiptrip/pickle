@@ -7,7 +7,7 @@ var FEES_SHEET_NAME = "Fees";
 var APPROVALS_SHEET_NAME = "Approvals";
 
 var FINANCE_SHEET_ID = "1d56Wqm1-ZWBEtewTHf7YqpDQXy5M10Uqvtl5Q_2mC-I";
-var FINANCE_MIN_ROLE = "admin";
+var FINANCE_MIN_ROLE = "memberplus";
 var FINANCE_REVIEWERS = ["5", "3"];
 
 var DEFAULT_HOURS = 2;
