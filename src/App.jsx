@@ -308,6 +308,7 @@ export default function App() {
 
         <div className="mb-4 rounded-xl bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100 p-3 text-sm">
           <div className="font-semibold">${PRICE_PER_PLAYER} per player (including guests)</div>
+          <div>Full single court (8+ playing)? $7 each, credited the next morning.</div>
           <div>30-hour cutoff: signed up and can't make it? You still pay unless your spot is filled.</div>
           <div>One court = 8 max. Full? Join the waitlist.</div>
           {user?.hasKids && <span className="block mt-1"><span className="font-semibold">Household rate:</span> your kids are $5 when they play with you.</span>}
