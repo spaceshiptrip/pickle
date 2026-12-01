@@ -687,6 +687,7 @@ export default function ReviewReports({ user, onClose }) {
                           <td className="p-2 whitespace-nowrap">{r.date}</td>
                           <td className="p-2 whitespace-nowrap">
                             <StatusPill status={r.status} balance={r.balance} />
+                            {r.lateCancel && <span className="block mt-1 text-xs whitespace-normal">Late cancel - spot not filled</span>}
                           </td>
 
                           <td className="p-2">

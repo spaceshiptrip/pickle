@@ -1761,7 +1761,10 @@ function reportSummary_(sessionUser, params) {
     if (rUserId !== String(targetUserId)) continue;
 
     var present = Number(r[idx["Present (1/0)"]] || r[idx["Present"]] || 0);
-    if (present !== 1) continue;
+    var attendanceStatus = String(r[idx["Status"]] || "").toLowerCase().trim();
+    var lateCancel = present !== 1 && attendanceStatus === "late";
+    if (attendanceStatus === "released" || attendanceStatus === "waitlist") continue;
+    if (present !== 1 && !lateCancel) continue;
 
     var dt = parseSheetDate_(r[idx["Date"]]);
     if (!dt) continue;
@@ -1785,7 +1788,7 @@ function reportSummary_(sessionUser, params) {
 
     // Totals:
     // - plays: count only non-canceled actual plays (reserved)
-    if (status !== "canceled") totals.plays += 1;
+    if (status !== "canceled" && !lateCancel) totals.plays += 1;
 
     totals.charges += charge;
     totals.paid += paid;
@@ -1799,6 +1802,7 @@ function reportSummary_(sessionUser, params) {
         reservationId: reservationId,
         date: formatYmd_(dt, tz),
         status: status,
+        lateCancel: false,
         players: [],
         start: (reservationTimes[reservationId] || {}).start || "",
         end: (reservationTimes[reservationId] || {}).end || "",
@@ -1808,11 +1812,13 @@ function reportSummary_(sessionUser, params) {
       };
     }
 
+    if (lateCancel) byRes[reservationId].lateCancel = true;
     if (playerName) byRes[reservationId].players.push(playerName);
     if (targetUserId === selfUserId) {
       byRes[reservationId].rows.push({
         name: playerName,
         isSelf: playerName.toLowerCase() === String(reportForName || "").toLowerCase(),
+        lateCancel: lateCancel,
         charge: charge,
         paid: paid,
       });

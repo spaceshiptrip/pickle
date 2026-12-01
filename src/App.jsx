@@ -332,7 +332,7 @@ export default function App() {
             {showPayDetails && <ul id="pay-details" className="mt-2 space-y-1 text-sm text-slate-700 dark:text-slate-200">
               {[...unpaidSessions].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)).map((session) => (
                 <li key={session.reservationId}>
-                  {sessionLabel(session)}: {(session.rows || []).filter((row) => Number(row.charge) > Number(row.paid)).map((row) => `${row.isSelf ? "you" : `${row.name} (guest)`} $${Number((row.charge - row.paid).toFixed(2))}`).join(" · ")}
+                  {sessionLabel(session)}: {(session.rows || []).filter((row) => Number(row.charge) > Number(row.paid)).map((row) => `${row.isSelf ? "you" : `${row.name} (guest)`} $${Number((row.charge - row.paid).toFixed(2))}${row.lateCancel ? " (Late cancel - spot not filled)" : ""}`).join(" · ")}
                 </li>
               ))}
             </ul>}
