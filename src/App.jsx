@@ -307,8 +307,9 @@ export default function App() {
         {/* --- END OF HEADER SECTION --- */}
 
         <div className="mb-4 rounded-xl bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100 p-3 text-sm">
-          <span className="font-semibold">${PRICE_PER_PLAYER} per player, guests too.</span>{' '}
-          Please pay by game time. Can't make it after the RSVP cutoff? Please still cover your spot if we can't fill it.
+          <div className="font-semibold">${PRICE_PER_PLAYER} per player (including guests)</div>
+          <div>30-hour cutoff: signed up and can't make it? You still pay unless your spot is filled.</div>
+          <div>One court = 8 max. Full? Join the waitlist.</div>
           {user?.hasKids && <span className="block mt-1"><span className="font-semibold">Household rate:</span> your kids are $5 when they play with you.</span>}
         </div>
 
