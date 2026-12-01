@@ -307,11 +307,11 @@ export default function App() {
         {/* --- END OF HEADER SECTION --- */}
 
         <div className="mb-4 rounded-xl bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100 p-3 text-sm">
-          <div className="font-semibold">${PRICE_PER_PLAYER} per player (including guests)</div>
-          <div>Full single court (8+ playing)? $7 each, credited the next morning.</div>
-          <div>30-hour cutoff: signed up and can't make it? You still pay unless your spot is filled.</div>
-          <div>One court = 8 max. Full? Join the waitlist.</div>
-          {user?.hasKids && <span className="block mt-1"><span className="font-semibold">Household rate:</span> your kids are $5 when they play with you.</span>}
+          <div><span className="font-semibold">${PRICE_PER_PLAYER} per player.</span> Hosts cover their guests.</div>
+          <div><span className="font-semibold">8+ actually play on one court?</span> $7 each. Paid $10? Get a $3 credit the next morning for your next game.</div>
+          <div><span className="font-semibold">Cancel within 30 hours of game time?</span> You still pay unless someone takes your spot.</div>
+          <div><span className="font-semibold">One court holds 8.</span> Full? Join the waitlist.</div>
+          {user?.hasKids && <span className="block mt-1 text-xs"><em>Parents only:</em> Kids playing with you are $5.</span>}
         </div>
 
         {user?.credit > 0 && <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">You have ${user.credit} credit toward your next game.</p>}
