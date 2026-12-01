@@ -76,13 +76,16 @@ export default function FinancesView({ onDone }) {
   }
   let totalIndex = 0;
   const months = (data?.months || []).filter((row) => row[0]).map((row) => {
-    if (!/total/i.test(String(row[0]))) return row;
+    if (!String(row[0]).startsWith("Total")) return row;
     const label = /jun|\$10/i.test(String(row[0])) || totalIndex > 0
       ? "Total Jun - Oct 2026 ($10 games)" : "Total Dec 2025 - Oct 2026";
     totalIndex++;
     return [label, ...row.slice(1)];
   });
-  const max = Math.max(1, ...months.flatMap((row) => [Number(row[4]) || 0, Number(row[5]) || 0]));
+  const monthRows = months.filter((row) => !String(row[0]).startsWith("Total"));
+  const totalRows = months.filter((row) => String(row[0]).startsWith("Total"));
+  const hasNumbers = (row) => row.slice(1, 7).some((value) => value !== "" && value != null && Number.isFinite(Number(value)));
+  const max = Math.max(1, ...monthRows.flatMap((row) => [Number(row[4]) || 0, Number(row[5]) || 0]));
   return <main className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-4">
     <div className="max-w-5xl mx-auto space-y-5">
       <div className="flex items-center justify-between gap-4"><h1 className="text-2xl font-black text-blue-900 dark:text-blue-200">Finances</h1><button onClick={onDone} className="rounded-xl px-3 py-2 text-sm font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600">Back</button></div>
@@ -98,15 +101,24 @@ export default function FinancesView({ onDone }) {
             {rows.length > 0 && <div className="space-y-2"><Summary rows={rows} /></div>}
             {title === "Month by month" && <>
               <div>
-                <h3 className="font-bold text-lg mb-2">Costs and collections</h3>
-                <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">Grey: costs · Blue: collected</p>
-                <div className="space-y-4">{months.map((row, i) => {
-                  const costs = Math.max(0, Number(row[4]) || 0), collected = Math.max(0, Number(row[5]) || 0), difference = Number(row[6]);
-                  return <div key={i}><div className="font-semibold text-sm">{row[0]}</div><svg className="w-full h-10" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label={`${row[0]}: costs ${money(row[4])}, collected ${money(row[5])}`}><rect x="0" y="2" width={costs / max * 300} height="15" fill="#94a3b8"/><rect x="0" y="22" width={collected / max * 300} height="15" fill="#3b82f6"/></svg><p className={`text-sm ${differenceClass(difference)}`}>Over / short: {differenceText(row[6])}</p></div>;
+                <h3 className="font-bold text-lg mb-2">Each month</h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mb-4"><span aria-hidden="true" className="inline-block w-3 h-3 mr-1 bg-slate-400" />Grey bar = court rentals + dues. <span aria-hidden="true" className="inline-block w-3 h-3 mr-1 bg-blue-500" />Blue bar = what players paid.</p>
+                <div className="space-y-4">{monthRows.map((row, i) => {
+                  if (!hasNumbers(row)) return <p key={i} className="text-sm italic text-slate-500 dark:text-slate-400">{row[0]} - waiting for the club statement</p>;
+                  const costs = Math.max(0, Number(row[4]) || 0), collected = Math.max(0, Number(row[5]) || 0);
+                  return <div key={i}><div className="font-semibold text-sm">{row[0]}</div><svg className="w-full h-10" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label={`${row[0]}: costs ${money(row[4])}, collected ${money(row[5])}`}><rect x="0" y="2" width={costs / max * 300} height="15" fill="#94a3b8"/><rect x="0" y="22" width={collected / max * 300} height="15" fill="#3b82f6"/></svg><p className={`text-sm ${differenceClass(row[6])}`}>{differenceText(row[6])}</p></div>;
                 })}</div>
               </div>
-              <div className="space-y-3 sm:hidden">{months.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3"><h3 className="font-bold">{row[0]}</h3><dl className="mt-2 space-y-1 text-sm">{columns.slice(1).map((column, j) => <div key={column} className="flex justify-between gap-3"><dt>{column}</dt><dd className={`text-right break-words min-w-0 ${j === 5 ? differenceClass(row[6]) : ""}`}>{j === 5 ? differenceText(row[6]) : j < 6 ? money(row[j + 1]) : row[j + 1]}</dd></div>)}</dl></div>)}</div>
-              <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr>{columns.map((column) => <th key={column} className="p-2 whitespace-nowrap border-b border-slate-200 dark:border-slate-700">{column}</th>)}</tr></thead><tbody>{months.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className={`p-2 border-b border-slate-100 dark:border-slate-700 ${j === 6 ? differenceClass(cell) : ""}`}>{j === 6 ? differenceText(cell) : j > 0 && j < 7 ? money(cell) : cell}</td>)}</tr>)}</tbody></table></div>
+              <hr className="my-4 border-slate-200 dark:border-slate-700" />
+              <div>
+                <h3 className="font-bold text-lg">Totals</h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">All months added up.</p>
+                <div className="space-y-3">{totalRows.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm"><h4 className="font-bold">{row[0]}</h4><p>Courts + dues {money(row[4])} · Paid {money(row[5])}</p><p className={differenceClass(row[6])}>{differenceText(row[6])}</p></div>)}</div>
+              </div>
+              <hr className="my-4 border-slate-200 dark:border-slate-700" />
+              <div><h3 className="font-bold text-lg">The numbers</h3><p className="text-sm text-slate-600 dark:text-slate-300">Same figures as a table.</p></div>
+              <div className="space-y-3 sm:hidden">{months.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3"><h3 className="font-bold">{row[0]}</h3>{!hasNumbers(row) ? <p className="mt-2 text-sm italic text-slate-500 dark:text-slate-400">waiting for statement</p> : <dl className="mt-2 space-y-1 text-sm">{columns.slice(1).map((column, j) => <div key={column} className="flex justify-between gap-3"><dt>{column}</dt><dd className={`text-right break-words min-w-0 ${j === 5 ? differenceClass(row[6]) : ""}`}>{j === 5 ? differenceText(row[6]) : j < 6 ? money(row[j + 1]) : row[j + 1]}</dd></div>)}</dl>}</div>)}</div>
+              <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr>{columns.map((column) => <th key={column} className="p-2 whitespace-nowrap border-b border-slate-200 dark:border-slate-700">{column}</th>)}</tr></thead><tbody>{months.map((row, i) => !hasNumbers(row) ? <tr key={i}><td className="p-2 border-b border-slate-100 dark:border-slate-700">{row[0]}</td><td colSpan={columns.length - 1} className="p-2 italic text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-700">waiting for statement</td></tr> : <tr key={i}>{row.map((cell, j) => <td key={j} className={`p-2 border-b border-slate-100 dark:border-slate-700 ${j === 6 ? differenceClass(cell) : ""}`}>{j === 6 ? differenceText(cell) : j > 0 && j < 7 ? money(cell) : cell}</td>)}</tr>)}</tbody></table></div>
             </>}
           </div>
         </details>)}
