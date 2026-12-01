@@ -98,6 +98,7 @@ export default function FinancesView({ onDone }) {
             <span>{title}</span><svg className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
           </summary>
           <div className="px-4 pb-4 space-y-4">
+            {title === "Summary" && <div className="space-y-3">{totalRows.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm"><h4 className="font-bold">{row[0]}</h4><p>Courts + dues {money(row[4])} · Paid {money(row[5])}</p><p className={differenceClass(row[6])}>{differenceText(row[6])}</p></div>)}</div>}
             {rows.length > 0 && <div className="space-y-2"><Summary rows={rows} /></div>}
             {title === "Month by month" && <>
               <div>
@@ -108,12 +109,6 @@ export default function FinancesView({ onDone }) {
                   const costs = Math.max(0, Number(row[4]) || 0), collected = Math.max(0, Number(row[5]) || 0);
                   return <div key={i}><div className="font-semibold text-sm">{row[0]}</div><svg className="w-full h-10" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label={`${row[0]}: costs ${money(row[4])}, collected ${money(row[5])}`}><rect x="0" y="2" width={costs / max * 300} height="15" fill="#94a3b8"/><rect x="0" y="22" width={collected / max * 300} height="15" fill="#3b82f6"/></svg><p className={`text-sm ${differenceClass(row[6])}`}>{differenceText(row[6])}</p></div>;
                 })}</div>
-              </div>
-              <hr className="my-4 border-slate-200 dark:border-slate-700" />
-              <div>
-                <h3 className="font-bold text-lg">Totals</h3>
-                <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">All months added up.</p>
-                <div className="space-y-3">{totalRows.map((row, i) => <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm"><h4 className="font-bold">{row[0]}</h4><p>Courts + dues {money(row[4])} · Paid {money(row[5])}</p><p className={differenceClass(row[6])}>{differenceText(row[6])}</p></div>)}</div>
               </div>
               <hr className="my-4 border-slate-200 dark:border-slate-700" />
               <div><h3 className="font-bold text-lg">The numbers</h3><p className="text-sm text-slate-600 dark:text-slate-300">Same figures as a table.</p></div>
